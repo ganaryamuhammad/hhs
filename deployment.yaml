@@ -1,0 +1,329 @@
+---
+version: 2
+deployment:
+  name: playground
+  source-plan: SBIS-PLAYG
+  description: playground its me budiArt
+release-naming:
+  next-version-name: payment-release-111
+  applies-to-branches: false
+  auto-increment: true
+  auto-increment-variables: []
+environments:
+- Dev
+- Staging
+- Preprod
+- Prod DC
+- Prod BIGPOOL
+- Prod ODC
+Dev:
+  description: dev environment
+  triggers: &id001 []
+  tasks:
+  - clean
+  final-tasks: []
+  variables:
+    environment: dev
+    helmTarget: nonprod
+    targetEnvironment: esb
+    version: '10.15'
+  requirements:
+  	- capability:
+    	name: "bamboo.agent.name"
+        value: "172.18.45.12 - SOA Remote Agent (01)"
+    #- capability:
+    #    name: "bamboo.agent.name"
+    #    value: "PROD-RemoteAgen-60239 (3)"  # Ganti dengan nama agen yang sesuai
+    #- capability:
+    #    name: "bamboo.agent.name"
+    #    value: "PROD-RemoteAgen-60238 (3) "  # Ganti dengan nama agen yang sesuai
+  notifications: []
+Staging:
+  triggers: *id001
+  tasks:
+  - clean
+  - artifact-download:
+      artifacts:
+      - {}
+      description: Download release contents
+  - script:
+      interpreter: SHELL
+      scripts:
+      - "echo \"============================================================= Login OCP =============================================================\"\n\n/opt/oc login ${bamboo.ocp_url_dev_new} -u ${bamboo.ocp_artifactory_username} -p${bamboo.ocp_password_dev_new} --insecure-skip-tls-verify --kubeconfig=/tmp/kubeconfig_dev\n/opt/oc project ${bamboo.projectName}\n\necho \"========================================================== Validation Image ==========================================================\"\n\n#!/bin/bash\n\n# Nama image stream yang ingin Anda periksa\nIMAGE_STREAM_NAME=\"${bamboo.shortPlanName}\"\nIMAGE_VERSION=${bamboo.version}-${bamboo.planRepository.branchDisplayName}-${bamboo.buildNumber}\n\n# Periksa apakah image stream tersedia\n/opt/oc get istag  \"${IMAGE_STREAM_NAME}:${IMAGE_VERSION}\" -n ${bamboo.targetEnvironment} --kubeconfig=/tmp/kubeconfig_dev &> /dev/null\n\n# Periksa status kode keluaran\nif [ $? -ne 0 ]; then\n    echo \"========================= ERROR IMAGE NOT FOUND ======================================\"\n    echo \"Image Tagging ${IMAGE_STREAM_NAME}:${IMAGE_VERSION} tidak ditemukan. Deployment gagal.\"\n    echo \"======================================================================================\"\n    exit 1\nelse\n    echo \"Image Tagging ${IMAGE_STREAM_NAME}:${IMAGE_VERSION} ditemukan. Melanjutkan deployment.\"\n    # Lanjutkan proses \nfi\n\necho \"========================================================== Deploy Helm ==============================================================\"\n\n# Check if the helm release exists\nif ! helmv3 status ${bamboo.shortPlanName} -n ${bamboo.targetEnvironment} --kubeconfig=/tmp/kubeconfig_dev &> /dev/null; then\n    # Install helm chart if it doesn't exist\n    helmv3 install ${bamboo.shortPlanName} ./helm-nonprod -f ./helm-nonprod/values/value-${bamboo.environment}.yaml -n ${bamboo.targetEnvironment} --set image.tag=${bamboo.version}-${bamboo.targetEnvironment}-${bamboo.buildNumber} --set name=${bamboo.shortPlanName}\nelse\n    # Upgrade helm chart if it exists\n    helmv3 upgrade ${bamboo.shortPlanName} ./helm-nonprod -f ./helm-nonprod/values/value-${bamboo.environment}.yaml -n ${bamboo.targetEnvironment} --set image.tag=${bamboo.version}-${bamboo.targetEnvironment}-${bamboo.buildNumber} --set name=${bamboo.shortPlanName}\nfi\n\necho \"============================================================= Logout OCP =============================================================\"\n\n/opt/oc logout --kubeconfig=/tmp/kubeconfig_dev\n\necho \"============================================================= FINISH =============================================================\""
+      description: Deployment
+  final-tasks: []
+  variables:
+    environment: staging
+    helmTarget: nonprod
+    targetEnvironment: esb-staging
+    version: '10.11'
+  requirements: []
+  notifications: []
+Preprod:
+  triggers: *id001
+  tasks:
+  - clean
+  - artifact-download:
+      artifacts:
+      - {}
+      description: Download release contents
+  - script:
+      interpreter: SHELL
+      scripts:
+      - "echo \"============================================================= Login OCP =============================================================\"\n\n/opt/oc login ${bamboo.ocp_url_dev_new} -u ${bamboo.ocp_artifactory_username} -p${bamboo.ocp_password_dev_new} --insecure-skip-tls-verify --kubeconfig=/tmp/kubeconfig_dev\n/opt/oc project ${bamboo.projectName}\n\necho \"========================================================== Validation Image ==========================================================\"\n\n#!/bin/bash\n\n# Nama image stream yang ingin Anda periksa\nIMAGE_STREAM_NAME=\"${bamboo.shortPlanName}\"\nIMAGE_VERSION=${bamboo.version}-${bamboo.planRepository.branchDisplayName}-${bamboo.buildNumber}\n\n# Periksa apakah image stream tersedia\n/opt/oc get istag  \"${IMAGE_STREAM_NAME}:${IMAGE_VERSION}\" -n ${bamboo.targetEnvironment} --kubeconfig=/tmp/kubeconfig_dev &> /dev/null\n\n# Periksa status kode keluaran\nif [ $? -ne 0 ]; then\n    echo \"========================= ERROR IMAGE NOT FOUND ======================================\"\n    echo \"Image Tagging ${IMAGE_STREAM_NAME}:${IMAGE_VERSION} tidak ditemukan. Deployment gagal.\"\n    echo \"======================================================================================\"\n    exit 1\nelse\n    echo \"Image Tagging ${IMAGE_STREAM_NAME}:${IMAGE_VERSION} ditemukan. Melanjutkan deployment.\"\n    # Lanjutkan proses \nfi\n\necho \"========================================================== Deploy Helm ==============================================================\"\n\n# Check if the helm release exists\nif ! helmv3 status ${bamboo.shortPlanName} -n ${bamboo.targetEnvironment} --kubeconfig=/tmp/kubeconfig_dev &> /dev/null; then\n    # Install helm chart if it doesn't exist\n    helmv3 install ${bamboo.shortPlanName} ./helm-nonprod -f ./helm-nonprod/values/value-${bamboo.environment}.yaml -n ${bamboo.targetEnvironment} --set image.tag=${bamboo.version}-${bamboo.targetEnvironment}-${bamboo.buildNumber} --set name=${bamboo.shortPlanName}\nelse\n    # Upgrade helm chart if it exists\n    helmv3 upgrade ${bamboo.shortPlanName} ./helm-nonprod -f ./helm-nonprod/values/value-${bamboo.environment}.yaml -n ${bamboo.targetEnvironment} --set image.tag=${bamboo.version}-${bamboo.targetEnvironment}-${bamboo.buildNumber} --set name=${bamboo.shortPlanName}\nfi\n\necho \"============================================================= Logout OCP =============================================================\"\n\n/opt/oc logout --kubeconfig=/tmp/kubeconfig_dev\n\necho \"============================================================= FINISH =============================================================\""
+      description: Deployment
+  final-tasks: []
+  variables:
+    environment: preprod
+    helmTarget: nonprod
+    targetEnvironment: esbpreprod
+    version: '10.11'
+  requirements: []
+  notifications: []
+Prod DC:
+  triggers: *id001
+  tasks:
+  - clean
+  - artifact-download:
+      artifacts:
+      - {}
+      description: Download release contents
+  - script:
+      interpreter: SHELL
+      scripts:
+      - "echo \"============================================================= Login OCP =============================================================\"\n\n/opt/oc login ${bamboo.ocp_url_dev_new} -u ${bamboo.ocp_artifactory_username} -p${bamboo.ocp_password_dev_new} --insecure-skip-tls-verify --kubeconfig=/tmp/kubeconfig_dev\n/opt/oc project ${bamboo.projectName}\n\necho \"========================================================== Validation Image ==========================================================\"\n\n#!/bin/bash\n\n# Nama image stream yang ingin Anda periksa\nIMAGE_STREAM_NAME=\"${bamboo.shortPlanName}\"\nIMAGE_VERSION=${bamboo.version}-${bamboo.planRepository.branchDisplayName}-${bamboo.buildNumber}\n\n# Periksa apakah image stream tersedia\n/opt/oc get istag  \"${IMAGE_STREAM_NAME}:${IMAGE_VERSION}\" -n ${bamboo.targetEnvironment} --kubeconfig=/tmp/kubeconfig_dev &> /dev/null\n\n# Periksa status kode keluaran\nif [ $? -ne 0 ]; then\n    echo \"========================= ERROR IMAGE NOT FOUND ======================================\"\n    echo \"Image Tagging ${IMAGE_STREAM_NAME}:${IMAGE_VERSION} tidak ditemukan. Deployment gagal.\"\n    echo \"======================================================================================\"\n    exit 1\nelse\n    echo \"Image Tagging ${IMAGE_STREAM_NAME}:${IMAGE_VERSION} ditemukan. Melanjutkan deployment.\"\n    # Lanjutkan proses \nfi\n\necho \"========================================================== Deploy Helm ==============================================================\"\n\n# Check if the helm release exists\nif ! helmv3 status ${bamboo.shortPlanName} -n ${bamboo.targetEnvironment} --kubeconfig=/tmp/kubeconfig_dev &> /dev/null; then\n    # Install helm chart if it doesn't exist\n    helmv3 install ${bamboo.shortPlanName} ./helm-nonprod -f ./helm-nonprod/values/value-${bamboo.environment}.yaml -n ${bamboo.targetEnvironment} --set image.tag=${bamboo.version}-${bamboo.targetEnvironment}-${bamboo.buildNumber} --set name=${bamboo.shortPlanName}\nelse\n    # Upgrade helm chart if it exists\n    helmv3 upgrade ${bamboo.shortPlanName} ./helm-nonprod -f ./helm-nonprod/values/value-${bamboo.environment}.yaml -n ${bamboo.targetEnvironment} --set image.tag=${bamboo.version}-${bamboo.targetEnvironment}-${bamboo.buildNumber} --set name=${bamboo.shortPlanName}\nfi\n\necho \"============================================================= Logout OCP =============================================================\"\n\n/opt/oc logout --kubeconfig=/tmp/kubeconfig_dev\n\necho \"============================================================= FINISH =============================================================\""
+      description: Deployment
+  final-tasks: []
+  variables:
+    environment: prod
+    helmTarget: prod
+    targetEnvironment: esbproddc1
+    version: '10.11'
+  requirements: []
+  notifications: []
+Prod BIGPOOL:
+  triggers: *id001
+  tasks:
+  - clean
+  - artifact-download:
+      artifacts:
+      - {}
+      description: Download release contents
+  - script:
+      interpreter: SHELL
+      scripts:
+      - "echo \"============================================================= Login OCP =============================================================\"\n\n/opt/oc login ${bamboo.ocp_url_dev_new} -u ${bamboo.ocp_artifactory_username} -p${bamboo.ocp_password_dev_new} --insecure-skip-tls-verify --kubeconfig=/tmp/kubeconfig_dev\n/opt/oc project ${bamboo.projectName}\n\necho \"========================================================== Validation Image ==========================================================\"\n\n#!/bin/bash\n\n# Nama image stream yang ingin Anda periksa\nIMAGE_STREAM_NAME=\"${bamboo.shortPlanName}\"\nIMAGE_VERSION=${bamboo.version}-${bamboo.planRepository.branchDisplayName}-${bamboo.buildNumber}\n\n# Periksa apakah image stream tersedia\n/opt/oc get istag  \"${IMAGE_STREAM_NAME}:${IMAGE_VERSION}\" -n ${bamboo.targetEnvironment} --kubeconfig=/tmp/kubeconfig_dev &> /dev/null\n\n# Periksa status kode keluaran\nif [ $? -ne 0 ]; then\n    echo \"========================= ERROR IMAGE NOT FOUND ======================================\"\n    echo \"Image Tagging ${IMAGE_STREAM_NAME}:${IMAGE_VERSION} tidak ditemukan. Deployment gagal.\"\n    echo \"======================================================================================\"\n    exit 1\nelse\n    echo \"Image Tagging ${IMAGE_STREAM_NAME}:${IMAGE_VERSION} ditemukan. Melanjutkan deployment.\"\n    # Lanjutkan proses \nfi\n\necho \"========================================================== Deploy Helm ==============================================================\"\n\n# Check if the helm release exists\nif ! helmv3 status ${bamboo.shortPlanName} -n ${bamboo.targetEnvironment} --kubeconfig=/tmp/kubeconfig_dev &> /dev/null; then\n    # Install helm chart if it doesn't exist\n    helmv3 install ${bamboo.shortPlanName} ./helm-nonprod -f ./helm-nonprod/values/value-${bamboo.environment}.yaml -n ${bamboo.targetEnvironment} --set image.tag=${bamboo.version}-${bamboo.targetEnvironment}-${bamboo.buildNumber} --set name=${bamboo.shortPlanName}\nelse\n    # Upgrade helm chart if it exists\n    helmv3 upgrade ${bamboo.shortPlanName} ./helm-nonprod -f ./helm-nonprod/values/value-${bamboo.environment}.yaml -n ${bamboo.targetEnvironment} --set image.tag=${bamboo.version}-${bamboo.targetEnvironment}-${bamboo.buildNumber} --set name=${bamboo.shortPlanName}\nfi\n\necho \"============================================================= Logout OCP =============================================================\"\n\n/opt/oc logout --kubeconfig=/tmp/kubeconfig_dev\n\necho \"============================================================= FINISH =============================================================\""
+      description: Deployment
+  final-tasks: []
+  variables:
+    environment: prod
+    helmTarget: prod
+    targetEnvironment: esbproddc1
+    version: '10.11'
+  requirements: []
+  notifications: []
+Prod ODC:
+  triggers: *id001
+  tasks:
+  - clean
+  - artifact-download:
+      artifacts:
+      - {}
+      description: Download release contents
+  - script:
+      interpreter: SHELL
+      scripts:
+      - "echo \"============================================================= Login OCP =============================================================\"\n\n/opt/oc login ${bamboo.ocp_url_dev_new} -u ${bamboo.ocp_artifactory_username} -p${bamboo.ocp_password_dev_new} --insecure-skip-tls-verify --kubeconfig=/tmp/kubeconfig_dev\n/opt/oc project ${bamboo.projectName}\n\necho \"========================================================== Validation Image ==========================================================\"\n\n#!/bin/bash\n\n# Nama image stream yang ingin Anda periksa\nIMAGE_STREAM_NAME=\"${bamboo.shortPlanName}\"\nIMAGE_VERSION=${bamboo.version}-${bamboo.planRepository.branchDisplayName}-${bamboo.buildNumber}\n\n# Periksa apakah image stream tersedia\n/opt/oc get istag  \"${IMAGE_STREAM_NAME}:${IMAGE_VERSION}\" -n ${bamboo.targetEnvironment} --kubeconfig=/tmp/kubeconfig_dev &> /dev/null\n\n# Periksa status kode keluaran\nif [ $? -ne 0 ]; then\n    echo \"========================= ERROR IMAGE NOT FOUND ======================================\"\n    echo \"Image Tagging ${IMAGE_STREAM_NAME}:${IMAGE_VERSION} tidak ditemukan. Deployment gagal.\"\n    echo \"======================================================================================\"\n    exit 1\nelse\n    echo \"Image Tagging ${IMAGE_STREAM_NAME}:${IMAGE_VERSION} ditemukan. Melanjutkan deployment.\"\n    # Lanjutkan proses \nfi\n\necho \"========================================================== Deploy Helm ==============================================================\"\n\n# Check if the helm release exists\nif ! helmv3 status ${bamboo.shortPlanName} -n ${bamboo.targetEnvironment} --kubeconfig=/tmp/kubeconfig_dev &> /dev/null; then\n    # Install helm chart if it doesn't exist\n    helmv3 install ${bamboo.shortPlanName} ./helm-nonprod -f ./helm-nonprod/values/value-${bamboo.environment}.yaml -n ${bamboo.targetEnvironment} --set image.tag=${bamboo.version}-${bamboo.targetEnvironment}-${bamboo.buildNumber} --set name=${bamboo.shortPlanName}\nelse\n    # Upgrade helm chart if it exists\n    helmv3 upgrade ${bamboo.shortPlanName} ./helm-nonprod -f ./helm-nonprod/values/value-${bamboo.environment}.yaml -n ${bamboo.targetEnvironment} --set image.tag=${bamboo.version}-${bamboo.targetEnvironment}-${bamboo.buildNumber} --set name=${bamboo.shortPlanName}\nfi\n\necho \"============================================================= Logout OCP =============================================================\"\n\n/opt/oc logout --kubeconfig=/tmp/kubeconfig_dev\n\necho \"============================================================= FINISH =============================================================\""
+      description: Deployment
+  final-tasks: []
+  variables:
+    environment: prod
+    helmTarget: prod
+    targetEnvironment: esbproddc1
+    version: '10.11'
+  requirements: []
+  notifications: []
+---
+version: 2
+deployment:
+  name: playground
+deployment-permissions:
+- roles:
+  - logged-in
+  - anonymous
+  permissions:
+  - view
+- users:
+  - '00321929'
+  - '90157627'
+  - '5201012705930000'
+  - '3174090601960002'
+  - '00072616'
+  - '90145705'
+  - '00258932'
+  - '00222041'
+  - '00294585'
+  - '00307105'
+  - '3201262612960001'
+  - '00259063'
+  - '3326090307000001'
+  - '00129468'
+  - '00168854'
+  permissions:
+  - view
+  - edit
+  - view-configuration
+environment-permissions:
+- Dev:
+  - roles:
+    - logged-in
+    - anonymous
+    permissions:
+    - view
+  - users:
+    - '90157627'
+    - '90145705'
+    - '3201262612960001'
+    permissions:
+    - view
+    - deploy
+  - users:
+    - '00294585'
+    - '3174090601960002'
+    - '00307105'
+    - '3326090307000001'
+    - '00129468'
+    - '00222041'
+    - '00168854'
+    permissions:
+    - view
+    - edit
+    - deploy
+    - view-configuration
+- Staging:
+  - roles:
+    - logged-in
+    - anonymous
+    permissions:
+    - view
+  - users:
+    - '90157627'
+    - '90145705'
+    - '3201262612960001'
+    permissions:
+    - view
+    - deploy
+  - users:
+    - '00129468'
+    - '00294585'
+    - '00222041'
+    - '00307105'
+    - '3326090307000001'
+    - '00168854'
+    permissions:
+    - view
+    - edit
+    - deploy
+    - view-configuration
+- Preprod:
+  - roles:
+    - logged-in
+    - anonymous
+    permissions:
+    - view
+  - users:
+    - '90157627'
+    - '90145705'
+    - '3201262612960001'
+    permissions:
+    - view
+    - deploy
+  - users:
+    - '00129468'
+    - '00294585'
+    - '00222041'
+    - '00307105'
+    - '3326090307000001'
+    - '00168854'
+    permissions:
+    - view
+    - edit
+    - deploy
+    - view-configuration
+- Prod DC:
+  - roles:
+    - logged-in
+    - anonymous
+    permissions:
+    - view
+  - users:
+    - '90157627'
+    - '90145705'
+    - '3174090601960002'
+    - '3201262612960001'
+    permissions:
+    - view
+    - deploy
+  - users:
+    - '00129468'
+    - '00294585'
+    - '00222041'
+    - '00307105'
+    - '3326090307000001'
+    - '00168854'
+    permissions:
+    - view
+    - edit
+    - deploy
+    - view-configuration
+- Prod BIGPOOL:
+  - roles:
+    - logged-in
+    - anonymous
+    permissions:
+    - view
+  - users:
+    - '90157627'
+    - '90145705'
+    - '3201262612960001'
+    permissions:
+    - view
+    - deploy
+  - users:
+    - '00129468'
+    - '00294585'
+    - '00222041'
+    - '00307105'
+    - '3326090307000001'
+    - '00168854'
+    permissions:
+    - view
+    - edit
+    - deploy
+    - view-configuration
+- Prod ODC:
+  - roles:
+    - logged-in
+    - anonymous
+    permissions:
+    - view
+  - users:
+    - '90157627'
+    - '90145705'
+    - '3201262612960001'
+    permissions:
+    - view
+    - deploy
+  - users:
+    - '00129468'
+    - '00294585'
+    - '00222041'
+    - '00307105'
+    - '3326090307000001'
+    - '00168854'
+    permissions:
+    - view
+    - edit
+    - deploy
+    - view-configuration
+...
