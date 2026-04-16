@@ -1,0 +1,37 @@
+# Optional: List of Jenkins plugins to pre-install
+# Uncomment file di Dockerfile jika ingin menggunakan custom image dengan plugins
+# Format: plugin:version
+
+# Core Plugins
+git:5.0.0
+workflow-aggregator:588.v576c103a_ff86
+credentials:1271.v47b1d844f62d
+
+# Pipeline Plugins
+pipeline-model-definition:2.2141.v1641f14295b_e
+pipeline-stage-view:2.28
+
+# UI Plugins
+blue-ocean:1.27.5
+blue-ocean-pipeline-editor:1.27.5
+blueocean-dashboard:1.27.5
+blueocean-git-pipeline:1.27.5
+
+# Integration Plugins
+docker-plugin:1.2.9
+kubernetes:1.31.3
+email-ext:2.91
+
+# Notification Plugins
+slack:652.v51c293ff0c79
+mailer:408.v8328a_b_2afd_d
+
+# Source Control Plugins
+github:1.37.3
+bitbucket:273.v57a_a_25ded6d0
+
+# Useful Plugins
+timestamper:1.26
+log-parser:2.5
+
+# Add more plugins as needed...
